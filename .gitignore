@@ -1,0 +1,12 @@
+# Exclude raw source input folder and internal build scripts
+Task_6_Dataset/
+scripts/
+
+# OS / Office temp files
+~$*.xlsx
+~$*.pptx
+~$*.docx
+Thumbs.db
+.DS_Store
+__pycache__/
+*.pyc

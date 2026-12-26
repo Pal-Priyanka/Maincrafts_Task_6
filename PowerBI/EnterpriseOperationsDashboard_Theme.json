@@ -1,0 +1,95 @@
+{
+  "name": "Maincrafts Enterprise Executive Theme",
+  "dataColors": [
+    "#0F4C81",
+    "#00897B",
+    "#F59E0B",
+    "#E11D48",
+    "#6366F1",
+    "#0EA5E9",
+    "#10B981",
+    "#8B5CF6",
+    "#64748B",
+    "#F97316"
+  ],
+  "background": "#F4F6FA",
+  "foreground": "#1E293B",
+  "tableAccent": "#0F4C81",
+  "good": "#10B981",
+  "neutral": "#F59E0B",
+  "bad": "#E11D48",
+  "maximum": "#0F4C81",
+  "center": "#93C5FD",
+  "minimum": "#E2E8F0",
+  "null": "#CBD5E1",
+  "textClasses": {
+    "callout": {
+      "fontSize": 28,
+      "fontFace": "Segoe UI Semibold",
+      "color": "#0F172A"
+    },
+    "title": {
+      "fontSize": 13,
+      "fontFace": "Segoe UI Bold",
+      "color": "#0F172A"
+    },
+    "header": {
+      "fontSize": 11,
+      "fontFace": "Segoe UI Semibold",
+      "color": "#334155"
+    },
+    "label": {
+      "fontSize": 10,
+      "fontFace": "Segoe UI",
+      "color": "#475569"
+    }
+  },
+  "visualStyles": {
+    "*": {
+      "*": {
+        "background": [
+          {
+            "show": true,
+            "color": { "solid": { "color": "#FFFFFF" } },
+            "transparency": 0
+          }
+        ],
+        "border": [
+          {
+            "show": true,
+            "color": { "solid": { "color": "#E2E8F0" } },
+            "radius": 8
+          }
+        ],
+        "dropShadow": [
+          {
+            "show": true,
+            "preset": "BottomRight",
+            "color": { "solid": { "color": "#0F172A" } },
+            "transparency": 92
+          }
+        ]
+      }
+    },
+    "page": {
+      "*": {
+        "background": [
+          {
+            "color": { "solid": { "color": "#F4F6FA" } },
+            "transparency": 0
+          }
+        ]
+      }
+    },
+    "card": {
+      "*": {
+        "categoryLabels": [
+          {
+            "fontSize": 10,
+            "color": { "solid": { "color": "#64748B" } }
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,73 @@
+/* ============================================================================
+   MAINCRAFTS TECHNOLOGY - TASK 6
+   Phase 6: Field Parameters, Dynamic KPI Selector & What-If Scenario DAX
+   Paste each table expression into Power BI Desktop -> Modeling -> New Table
+   ============================================================================ */
+
+// 1. Dynamic Executive KPI Selector (Field Parameter)
+KPI_Selector = {
+    ("GMV (R$)", NAMEOF('Measures'[Total GMV (R$)]), 0),
+    ("Total Orders", NAMEOF('Measures'[Total Orders]), 1),
+    ("Average Order Value", NAMEOF('Measures'[Average Order Value (GMV)]), 2),
+    ("On-Time Delivery %", NAMEOF('Measures'[On-Time Delivery Rate %]), 3),
+    ("Avg Review Score", NAMEOF('Measures'[Average Review Score]), 4),
+    ("Marketing ROI %", NAMEOF('Measures'[Marketing ROI %]), 5),
+    ("Budget Achievement %", NAMEOF('Measures'[Budget Achievement %]), 6)
+}
+
+// 2. Dynamic Breakdown Dimension Parameter
+Breakdown_Parameter = {
+    ("Region", NAMEOF('dim_customers'[customer_region]), 0),
+    ("State", NAMEOF('dim_customers'[customer_state]), 1),
+    ("Department", NAMEOF('dim_products'[product_department]), 2),
+    ("Category", NAMEOF('dim_products'[category_display]), 3),
+    ("Payment Type", NAMEOF('fact_payments'[payment_type]), 4)
+}
+
+// 3. What-If Parameter: Marketing Spend Change % (-30% to +50%)
+WhatIf_Marketing_Change =
+GENERATESERIES(-0.30, 0.50, 0.05)
+
+Selected Marketing Change % =
+SELECTEDVALUE(WhatIf_Marketing_Change[Value], 0)
+
+Projected Marketing Spend =
+[Marketing Spend (R$)] * (1 + [Selected Marketing Change %])
+
+Projected Attributed Revenue =
+VAR Elasticity = 0.72  // Diminishing returns elasticity benchmark
+RETURN [Attributed Revenue (R$)] * (1 + [Selected Marketing Change %] * Elasticity)
+
+Projected Marketing ROI % =
+DIVIDE([Projected Attributed Revenue] - [Projected Marketing Spend], [Projected Marketing Spend], 0)
+
+// 4. What-If Parameter: Target Repeat Purchase Rate Uplift (+0% to +10%)
+WhatIf_Retention_Uplift =
+GENERATESERIES(0.00, 0.10, 0.01)
+
+Selected Retention Uplift =
+SELECTEDVALUE(WhatIf_Retention_Uplift[Value], 0.03)
+
+Incremental Repeat Revenue Potential (R$) =
+[Total Unique Customers] * [Selected Retention Uplift] * [Average Order Value (GMV)]
+
+// 5. What-If Parameter: Freight/Cost Optimization % (0% to 20%)
+WhatIf_Freight_Savings =
+GENERATESERIES(0.00, 0.20, 0.02)
+
+Projected Annual Freight Savings (R$) =
+[Total Freight (R$)] * SELECTEDVALUE(WhatIf_Freight_Savings[Value], 0.08)
+
+// 6. Selected KPI Dynamic Switch Measure (Fallback for Classic Slicers)
+Selected KPI Value =
+SWITCH(
+    SELECTEDVALUE(KPI_Selector_Static[KPI], "GMV (R$)"),
+    "GMV (R$)", [Total GMV (R$)],
+    "Orders", [Total Orders],
+    "AOV", [Average Order Value (GMV)],
+    "On-Time Delivery %", [On-Time Delivery Rate %],
+    "Avg Review", [Average Review Score],
+    "Marketing ROI %", [Marketing ROI %],
+    "Operating Margin %", [Operating Margin %],
+    [Total GMV (R$)]
+)

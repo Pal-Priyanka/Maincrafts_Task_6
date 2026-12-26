@@ -1,0 +1,294 @@
+/* ============================================================================
+   MAINCRAFTS TECHNOLOGY - TASK 6
+   Enterprise Business Operations Analytics & Executive Decision Intelligence
+   Complete DAX Measures Library (55+ Production Measures)
+   Star Schema Tables:
+     Fact: fact_orders, fact_order_items, fact_payments, fact_reviews
+     Dim:  dim_calendar, dim_customers, dim_customer_summary, dim_products,
+           dim_sellers, dim_geolocation_zip
+     Plan: planning_marketing_assumptions, planning_finance_budget,
+           planning_inventory_parameters
+   Note: Currency is BRL (R$). Planning measures explicitly labeled.
+   ============================================================================ */
+
+// ------------------------- 1. SALES KPIs -------------------------
+Total GMV (R$) =
+SUM(fact_order_items[price])
+
+Total Freight (R$) =
+SUM(fact_order_items[freight_value])
+
+Total Order Value (R$) =
+[Total GMV (R$)] + [Total Freight (R$)]
+
+Total Payment Value (R$) =
+SUM(fact_payments[payment_value])
+
+Total Orders =
+DISTINCTCOUNT(fact_orders[order_id])
+
+Orders With Items =
+DISTINCTCOUNT(fact_order_items[order_id])
+
+Total Items Sold =
+COUNTROWS(fact_order_items)
+
+Average Order Value (GMV) =
+DIVIDE([Total GMV (R$)], [Orders With Items], 0)
+
+Average Order Value (Payment) =
+DIVIDE([Total Payment Value (R$)], DISTINCTCOUNT(fact_payments[order_id]), 0)
+
+Freight to GMV Ratio % =
+DIVIDE([Total Freight (R$)], [Total GMV (R$)], 0)
+
+Estimated Gross Profit (38% Margin) =
+[Total GMV (R$)] * 0.38
+
+GMV LY =
+CALCULATE([Total GMV (R$)], SAMEPERIODLASTYEAR(dim_calendar[date]))
+
+GMV MoM Growth % =
+VAR PrevGMV = CALCULATE([Total GMV (R$)], DATEADD(dim_calendar[date], -1, MONTH))
+RETURN DIVIDE([Total GMV (R$)] - PrevGMV, PrevGMV, 0)
+
+GMV YoY Growth % =
+VAR PriorGMV = [GMV LY]
+RETURN DIVIDE([Total GMV (R$)] - PriorGMV, PriorGMV, 0)
+
+GMV YTD =
+TOTALYTD([Total GMV (R$)], dim_calendar[date])
+
+GMV Rolling 3M =
+CALCULATE(
+    [Total GMV (R$)],
+    DATESINPERIOD(dim_calendar[date], MAX(dim_calendar[date]), -3, MONTH)
+) / 3
+
+GMV Cumulative =
+CALCULATE(
+    [Total GMV (R$)],
+    FILTER(
+        ALLSELECTED(dim_calendar[date]),
+        dim_calendar[date] <= MAX(dim_calendar[date])
+    )
+)
+
+// ------------------------- 2. CUSTOMER KPIs -------------------------
+Total Unique Customers =
+DISTINCTCOUNT(dim_customer_summary[customer_unique_id])
+
+Repeat Customers =
+CALCULATE(
+    DISTINCTCOUNT(dim_customer_summary[customer_unique_id]),
+    dim_customer_summary[is_repeat_customer] = 1
+)
+
+Repeat Purchase Rate % =
+DIVIDE([Repeat Customers], [Total Unique Customers], 0)
+
+Customer Retention % =
+DIVIDE([Repeat Customers], [Total Unique Customers], 0)
+
+One-Time Customers =
+[Total Unique Customers] - [Repeat Customers]
+
+Average CLV (Revenue) =
+AVERAGE(dim_customer_summary[clv_gross_revenue])
+
+Average CLV (35% Margin Proxy) =
+AVERAGE(dim_customer_summary[clv_margin_proxy_35pct])
+
+Active Customers (Orders) =
+DISTINCTCOUNT(integrated_order_master[customer_unique_id])
+
+Customer Growth YoY % =
+VAR CurrCust = [Active Customers (Orders)]
+VAR PrevCust = CALCULATE([Active Customers (Orders)], SAMEPERIODLASTYEAR(dim_calendar[date]))
+RETURN DIVIDE(CurrCust - PrevCust, PrevCust, 0)
+
+// ------------------------- 3. MARKETING KPIs (SIMULATED BENCHMARK) -------------------------
+Marketing Spend (R$) =
+SUM(planning_marketing_assumptions[marketing_spend_brl])
+
+Attributed Revenue (R$) =
+SUM(planning_marketing_assumptions[attributed_revenue_brl])
+
+Total Leads =
+SUM(planning_marketing_assumptions[leads])
+
+Total Conversions =
+SUM(planning_marketing_assumptions[conversions])
+
+Marketing ROI % =
+DIVIDE([Attributed Revenue (R$)] - [Marketing Spend (R$)], [Marketing Spend (R$)], 0)
+
+ROAS (x) =
+DIVIDE([Attributed Revenue (R$)], [Marketing Spend (R$)], 0)
+
+Lead Conversion Rate % =
+DIVIDE([Total Conversions], [Total Leads], 0)
+
+Cost per Lead (R$) =
+DIVIDE([Marketing Spend (R$)], [Total Leads], 0)
+
+Cost per Acquisition (R$) =
+DIVIDE([Marketing Spend (R$)], [Total Conversions], 0)
+
+// ------------------------- 4. INVENTORY KPIs (DERIVED + BENCHMARK) -------------------------
+Total Stock Value (R$) =
+SUM(planning_inventory_parameters[stock_value_brl])
+
+Annualized COGS (R$) =
+SUM(planning_inventory_parameters[annualized_cogs_brl])
+
+Weighted Inventory Turnover =
+DIVIDE([Annualized COGS (R$)], [Total Stock Value (R$)], 0)
+
+Average DIO (Days) =
+DIVIDE(365, [Weighted Inventory Turnover], 0)
+
+Stock Availability % =
+AVERAGE(planning_inventory_parameters[stock_availability_pct])
+
+Categories Below Reorder Point =
+CALCULATE(
+    COUNTROWS(planning_inventory_parameters),
+    planning_inventory_parameters[stockout_flag] = 1
+)
+
+Stock-Out Risk Category % =
+DIVIDE([Categories Below Reorder Point], COUNTROWS(planning_inventory_parameters), 0)
+
+// ------------------------- 5. FINANCE KPIs (HYBRID ACTUAL + BENCHMARK) -------------------------
+Revenue Target (R$) =
+SUM(planning_finance_budget[revenue_target_brl])
+
+Actual Revenue (Finance) =
+SUM(planning_finance_budget[actual_gmv])
+
+Budget Achievement % =
+DIVIDE([Actual Revenue (Finance)], [Revenue Target (R$)], 0)
+
+Revenue Variance (R$) =
+[Actual Revenue (Finance)] - [Revenue Target (R$)]
+
+Total Actual Cost (R$) =
+SUM(planning_finance_budget[total_actual_cost_brl])
+
+Budget Cost (R$) =
+SUM(planning_finance_budget[budget_cost_brl])
+
+Cost Variance (R$) =
+[Total Actual Cost (R$)] - [Budget Cost (R$)]
+
+Operating Expense (R$) =
+SUM(planning_finance_budget[operating_expense_brl])
+
+Operating Profit (R$) =
+SUM(planning_finance_budget[operating_profit_est_brl])
+
+Operating Margin % =
+DIVIDE([Operating Profit (R$)], [Actual Revenue (Finance)], 0)
+
+Expense Ratio % =
+DIVIDE([Operating Expense (R$)], [Actual Revenue (Finance)], 0)
+
+// ------------------------- 6. OPERATIONS KPIs -------------------------
+Delivered Orders =
+CALCULATE([Total Orders], fact_orders[order_status] = "delivered")
+
+Canceled Orders =
+CALCULATE([Total Orders], fact_orders[order_status] = "canceled")
+
+Unavailable Orders =
+CALCULATE([Total Orders], fact_orders[order_status] = "unavailable")
+
+Order Fulfillment Rate % =
+DIVIDE([Delivered Orders], [Total Orders], 0)
+
+Cancel & Unavailable Rate % =
+DIVIDE([Canceled Orders] + [Unavailable Orders], [Total Orders], 0)
+
+Average Delivery Days =
+CALCULATE(AVERAGE(fact_orders[delivery_days]), fact_orders[order_status] = "delivered")
+
+On-Time Delivery Rate % =
+CALCULATE(AVERAGE(fact_orders[on_time_delivery_flag]), fact_orders[order_status] = "delivered")
+
+Late Delivery Rate % =
+1 - [On-Time Delivery Rate %]
+
+Average Review Score =
+AVERAGE(fact_reviews[review_score])
+
+Complaint Rate (1-2 Star) % =
+AVERAGE(fact_reviews[is_complaint_proxy])
+
+Promoter Rate (5 Star) % =
+AVERAGE(fact_reviews[is_promoter])
+
+Median Review Response (Hrs) =
+MEDIAN(fact_reviews[review_response_hours])
+
+// ------------------------- 7. PARETO & ABC ANALYSIS -------------------------
+Category Cumulative GMV % =
+VAR CurrentGMV = [Total GMV (R$)]
+VAR AllCatTable = ALLSELECTED(dim_products[category_display])
+VAR TotalAll = CALCULATE([Total GMV (R$)], AllCatTable)
+VAR RunningTotal =
+    SUMX(
+        FILTER(AllCatTable, [Total GMV (R$)] >= CurrentGMV),
+        [Total GMV (R$)]
+    )
+RETURN DIVIDE(RunningTotal, TotalAll, 0)
+
+Category ABC Class =
+VAR CumPct = [Category Cumulative GMV %]
+RETURN
+    SWITCH(
+        TRUE(),
+        CumPct <= 0.80, "A - Vital Few (80%)",
+        CumPct <= 0.95, "B - Moderate (15%)",
+        "C - Long Tail (5%)"
+    )
+
+// ------------------------- 8. DYNAMIC TITLES & SMART NARRATIVE -------------------------
+Dynamic Page Title =
+VAR SelectedRegion = IF(HASONEVALUE(dim_customers[customer_region]), SELECTEDVALUE(dim_customers[customer_region]), "All Regions")
+VAR SelectedYear = IF(HASONEVALUE(dim_calendar[year]), FORMAT(SELECTEDVALUE(dim_calendar[year]), "0"), "2016–2018")
+RETURN "Executive Performance — " & SelectedRegion & " (" & SelectedYear & ")"
+
+Smart Narrative Summary =
+VAR RevTxt = FORMAT([Total GMV (R$)] / 1000000, "R$ #,##0.00M")
+VAR OrdTxt = FORMAT([Total Orders], "#,##0")
+VAR OTDTxt = FORMAT([On-Time Delivery Rate %], "0.0%")
+VAR RevScore = FORMAT([Average Review Score], "0.00")
+RETURN
+    "Portfolio delivered " & RevTxt & " GMV across " & OrdTxt & " orders. " &
+    "On-time delivery stands at " & OTDTxt & " with an average review score of " & RevScore & "/5.0."
+
+// ------------------------- 9. RAG CONDITIONAL FORMATTING -------------------------
+RAG On-Time Delivery Color =
+SWITCH(
+    TRUE(),
+    [On-Time Delivery Rate %] >= 0.93, "#10B981",
+    [On-Time Delivery Rate %] >= 0.88, "#F59E0B",
+    "#E11D48"
+)
+
+RAG Budget Achievement Color =
+SWITCH(
+    TRUE(),
+    [Budget Achievement %] >= 1.00, "#10B981",
+    [Budget Achievement %] >= 0.95, "#F59E0B",
+    "#E11D48"
+)
+
+RAG Repeat Rate Color =
+SWITCH(
+    TRUE(),
+    [Repeat Purchase Rate %] >= 0.08, "#10B981",
+    [Repeat Purchase Rate %] >= 0.04, "#F59E0B",
+    "#E11D48"
+)
